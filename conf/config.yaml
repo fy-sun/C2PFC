@@ -1,0 +1,123 @@
+cuda_visible_devices: [ 0 ]
+training_model: "Baseline"
+training_dataset: "NYUv2"
+seed: 42
+folder: "/public/fysun/Dataset"  # your dataset path
+
+hydra:
+  run:
+    dir: "./${training_model}_${training_dataset}_${seed}/${now:%Y-%m-%d_%H-%M-%S}"
+  job:
+    chdir: true
+  job_logging:
+    capture_stdout: true
+
+model:
+  backbone: "resnet_50"
+  pretrained_weight_root: "${folder}/CheckPoints"
+  pretrained_backbone: "resnet50.a1_in1k"
+  timm_pretrained: True
+  timm_auto_download: True
+  timm_img_size: [480, 640]
+  timm_drop_path_rate: null
+  decoder_type: "fpn"
+  decoder_embed_dim: 64
+  decoder_dropout_ratio: 0.1
+  decoder_align_corners: False
+  bn_eps: 0.01
+  bn_momentum: 0.01
+  gmm:
+    latent_dim: 64
+    num_components: 5
+    rank: 8
+    momentum: 0.95
+    eps: 0.00001
+    max_corr: 0.95
+    min_cond_var_ratio: 0.05
+    min_points: 64
+    min_component_points: 8
+    max_points_per_class: 4096
+    decouple_max_points_per_class: 4096
+    temperature: 1.0
+    sample_scale: 1.0
+
+training:
+  epochs: 75
+  save_epoch: 5
+  batch_size: 10
+  learning_rate: 0.0001
+  window_size: [480, 640]
+  num_workers: 0
+  cache: True
+  augmentation: True
+  two_stage:
+    enabled: True
+    stage1_epochs: 5
+    stage1_save_epoch: 1
+    stage1_learning_rate: 0.0001
+    stage1_weight_decay: 0.01
+  gmm:
+    missing_start_epoch: 10
+    decouple_shared_weight: 0.1
+    decouple_private_weight: 0.1
+    missing_seg_weight: 0.5
+    missing_full_kl_weight: 0.5
+    missing_recon_weight: 0.05
+    unimodal_seg_weight: 0.0
+
+evaluation:
+  scenarios:
+    - name: "Full_Modality"
+      policy: "none"
+    - name: "RGB_Missing_100"
+      policy: "rgb_missing"
+    - name: "SAR_Missing_100"
+      policy: "sar_missing"
+
+dataset:
+  name: ${training_dataset}
+  datasets:
+    WHU:
+      name: "WHU"
+      labels: [ "farmland", "city", "village", "water", "forest", "road", "others", "background" ]
+      n_classes: 8
+      ignore_index: -1
+      in_chans: [ 4, 1 ]
+      data_root: "${folder}/WHU-OPT-SAR"
+      train_ids: ""
+      test_ids: ""
+      num_train_imgs: 7975
+      palette:
+        0: [ 204, 102, 0 ]      # Class 1 - Farmland
+        1: [ 255, 0, 0 ]        # Class 2 - City
+        2: [ 255, 255, 0 ]      # Class 3 - Village
+        3: [ 0, 0, 255 ]        # Class 4 - Water
+        4: [ 85, 167, 0 ]       # Class 5 - Forest
+        5: [ 0, 255, 255 ]      # Class 6 - Road
+        6: [ 153, 102, 153 ]    # Class 7 - Others
+        7: [ 0, 0, 0 ]          # Class 8 - Background (black)
+    NYUv2:
+      name: "NYUv2"
+      labels: [ "bed", "books", "ceiling", "chair", "floor", "furniture", "objects", "picture", "sofa", "table", "tv", "wall", "window" ]
+      n_classes: 13
+      ignore_index: -1
+      in_chans: [ 3, 1 ]
+      data_root: "${folder}/NYUV2"
+      train_ids: ""
+      test_ids: ""
+      num_train_imgs: 795
+      palette:
+        -1: [ 0, 0, 0 ]          # void
+        0: [ 0, 0, 255 ]         # bed
+        1: [ 232, 88, 47 ]       # books
+        2: [ 0, 217, 0 ]         # ceiling
+        3: [ 148, 0, 240 ]       # chair
+        4: [ 222, 241, 23 ]      # floor
+        5: [ 255, 205, 205 ]     # furniture
+        6: [ 0, 223, 228 ]       # objects
+        7: [ 106, 135, 204 ]     # picture
+        8: [ 116, 28, 41 ]       # sofa
+        9: [ 240, 35, 235 ]      # table
+        10: [ 0, 166, 156 ]      # tv
+        11: [ 249, 139, 0 ]      # wall
+        12: [ 225, 228, 194 ]    # window
